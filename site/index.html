@@ -18,7 +18,7 @@ canvas{display:block;width:100%;height:clamp(340px,56vh,580px);background:var(--
 </head>
 <body>
 <main>
-<header><div><p class="eyebrow">NANJING-HISTORICAL-WEATHER</p><h1>南京历史天气</h1></div><div class="range mono">数据范围：2008.01.01 – 2026.12.08</div></header>
+<header><div><p class="eyebrow">NANJING-HISTORICAL-WEATHER</p><h1>南京历史天气</h1></div><div class="range mono" id="dataRange">数据范围：加载中</div></header>
 <nav class="tabs" aria-label="图表类型" role="tablist"><button id="monthly" role="tab" aria-selected="true" aria-controls="chart-panel">月度 K 线</button><button id="annual" role="tab" aria-selected="false" aria-controls="chart-panel">年度走势</button></nav>
 <section class="panel" id="chart-panel" role="tabpanel" aria-labelledby="monthly">
 <div class="bar"><div class="period"><h2 id="period"></h2><span id="coverage"></span></div>
@@ -36,16 +36,22 @@ canvas{display:block;width:100%;height:clamp(340px,56vh,580px);background:var(--
 <p><b>每根 K 线对应一天。</b> 细线上下端是日最高、日最低；粗框两端是北京时间 00:00 和 23:00。红色是 23:00 比 00:00 暖，绿色是更冷，不是与前一天对比。</p>
 <p><b>蓝柱从 0 毫米线向下伸，表示当天总降水量。</b> 按北京时间把同一自然日的 24 个小时累加，单位毫米（mm）。含雨和雪的水当量；格点估计不是雨量计实测。蓝柱用自己的刻度，不和气温共用纵轴。0 毫米不画柱，未覆盖的日子留空。</p>
 <p><b>年度亮线：31 天局部拟合（LOESS）。</b> 每天取前后各最多 15 天的 ERA5 温度，距离越近权重越高。年初和年末只用当年已有的点；近期 IFS 和未覆盖的日期不拟合。暗线保留原始逐日波动，亮线用来看季节趋势，不是预测。</p>
-<p>温度来自 <a href="https://open-meteo.com/en/docs/historical-weather-api">Open-Meteo</a> 提供的 <a href="https://doi.org/10.24381/cds.adbb2d47">ERA5 格点再分析</a>，不是南京站实测。日高、日低取 24 个整点中的最大、最小值。本页 2026 年 12 月 4–8 日用另一套 ECMWF IFS 格点数据补齐，图中以阴影或虚线区分；12 月 9 日及以后留空。</p></details>
+<p>温度来自 <a href="https://open-meteo.com/en/docs/historical-weather-api">Open-Meteo</a> 提供的 <a href="https://doi.org/10.24381/cds.adbb2d47">ERA5 格点再分析</a>，不是南京站实测。日高、日低取 24 个整点中的最大、最小值。近期 ERA5 尚未覆盖的完整日期先用 ECMWF IFS 历史格点资料补齐，以阴影或虚线区分。等 ERA5 的气温与降水都齐了，再按整天换成 ERA5；没有完整资料的日期留空。</p></details>
 </main>
 <script>
 'use strict';
-const F=2008,L=2026, U='#ff8282', D='#64dcb2', B='#74cbff', R='#568cf0', C='#c7d4e8', DAY=864e5;
+const U='#ff8282', D='#64dcb2', B='#74cbff', R='#568cf0', C='#c7d4e8', DAY=864e5;
 const get=id=>document.getElementById(id);
 const asset=new URL('./njhw-data/',location.href);
-async function fetchJSON(file){const r=await fetch(new URL(file,asset));if(!r.ok)throw Error('HTTP '+r.status);return r.json();}
+async function fetchJSON(file){const r=await fetch(new URL(file,asset),{cache:"no-cache"});if(!r.ok)throw Error('HTTP '+r.status);return r.json();}
 fetchJSON('daily.json').then(boot).catch(()=>{get('weatherStatus').textContent='没有加载到历史天气数据。请从 GitHub Pages 打开并刷新。'; get('weatherStatus').hidden=false;});
 function boot(raw){
+const years=Object.keys(raw).map(Number).filter(y=>Number.isInteger(y)&&Array.isArray(raw[y])&&raw[y].length).sort((a,b)=>a-b);
+if(!years.length)throw Error('No daily data');
+const F=years[0],L=years.at(-1);
+const lastDate=new Date(Date.UTC(L,0,raw[L].length));
+const lastMonth=lastDate.getUTCMonth();
+get('dataRange').textContent='数据范围：'+F+'.01.01 – '+lastDate.toISOString().slice(0,10).replaceAll('-','.');
 get('weatherStatus').hidden=true;
 get('plotWrap').hidden=false;
 const plot=get('plot'), ctx=plot.getContext('2d'), ctlY=get('year'), ctlM=get('month'), prev=get('prev'),next=get('next');
@@ -53,20 +59,20 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)');
 const yearData={}, annualSlots=[];
 const pad=n=>String(n).padStart(2,'0');
 for(let i=0;i<366;i++){const d=new Date(Date.UTC(2000,0,1)+i*DAY);annualSlots.push([d.getUTCMonth(),d.getUTCDate()]);}
-for(let y=F;y<=L;y++){const map=new Map();
+for(const y of years){const map=new Map();
  raw[y].forEach((r,i)=>{let d=new Date(Date.UTC(y,0,1)+i*DAY);map.set(d.getUTCMonth()+'-'+d.getUTCDate(),{v:r.slice(0,4).map(n=>n/10),src:r[4],rain:r[5]===null?null:r[5]/100,rainSrc:r[6]});});
  yearData[y]=map;ctlY.add(new Option(y+' 年',y));
 }
 for(let i=0;i<12;i++)ctlM.add(new Option((i+1)+' 月',i));
-const origin=Date.UTC(F,0,1), total=Math.round((Date.UTC(L+1,0,1)-origin)/DAY);
+const origin=Date.UTC(F,0,1), total=Math.round((Date.UTC(L,lastMonth+1,1)-origin)/DAY);
 const dayIndex=(y,m,d=1)=>Math.round((Date.UTC(y,m,d)-origin)/DAY);
 const asDate=i=>new Date(origin+DAY*i);
-const range={start:dayIndex(L,11),span:31};
+const range={start:dayIndex(L,lastMonth),span:new Date(Date.UTC(L,lastMonth+1,0)).getUTCDate()};
 let drag=null,wheelTime=0,popupSeq=0;const hourlyCache=new Map();
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const maxSpan=()=>(W||window.innerWidth)<480?84:124;
 const minSpan=31;
-let state={view:'m',year:L,month:11}, W=0,H=0,dpr=1,hover=null,pinned=false,series=[],from=null,frame=0,started=0,anim=1,geom=null;
+let state={view:'m',year:L,month:lastMonth}, W=0,H=0,dpr=1,hover=null,pinned=false,series=[],from=null,frame=0,started=0,anim=1,geom=null;
 const rainFmt=x=>new Intl.NumberFormat('zh-CN',{maximumFractionDigits:2}).format(x);
 const fmt=x=>(Object.is(x,-0)?0:x).toFixed(1)+'°';
 const piece=(text,cls)=>'<span class="'+(cls||'')+'">'+text+'</span>';
@@ -277,10 +283,10 @@ function periodText(){
  get('coverage').textContent=count+' 天'+(hasIFS?' · 含 IFS':'');
  const lbl=annual?'年':'月';
  prev.setAttribute('aria-label','上一'+lbl);next.setAttribute('aria-label','下一'+lbl);
- prev.disabled=annual?year===F:year===F&&month===0;next.disabled=annual?year===L:year===L&&month===11;
+ prev.disabled=annual?year===F:year===F&&month===0;next.disabled=annual?year===L:year===L&&month===lastMonth;
  get('monthly').setAttribute('aria-selected',String(!annual));get('annual').setAttribute('aria-selected',String(annual));
  get('chart-panel').setAttribute('aria-labelledby',annual?'annual':'monthly');
- ctlY.value=year;ctlM.value=month;ctlM.hidden=annual;
+ ctlY.value=year;for(const opt of ctlM.options)opt.disabled=year===L&&Number(opt.value)>lastMonth;ctlM.value=month;ctlM.hidden=annual;
  const zzOut=get('zoomOut'),zzIn=get('zoomIn');zzOut.hidden=zzIn.hidden=annual;
  zzOut.disabled=range.span>=maxSpan();zzIn.disabled=range.span<=minSpan;
  get('legend').innerHTML=annual?
@@ -298,7 +304,7 @@ function goto(part,w=true){
  const old=state;state={...state,...part};const oldSeries=series;
  if(state.view==='m'){
   if(part.range){range.span=clamp(part.range.span,minSpan,maxSpan());range.start=clamp(part.range.start,0,total-range.span);}
-  else{range.start=dayIndex(state.year,state.month);range.span=new Date(Date.UTC(state.year,state.month+1,0)).getUTCDate();}
+  else{if(state.year===L)state.month=Math.min(state.month,lastMonth);range.start=dayIndex(state.year,state.month);range.span=new Date(Date.UTC(state.year,state.month+1,0)).getUTCDate();}
   const date=asDate(range.start);state.year=date.getUTCFullYear();state.month=date.getUTCMonth();
  }
  series=data();hover=null;pinned=false;hidePopup();cancelAnimationFrame(frame);from=null;anim=1;
@@ -314,13 +320,13 @@ function goto(part,w=true){
 }
 function step(k){
  if(state.view==='y'){let y=state.year+k;if(y>=F&&y<=L)goto({year:y});}
- else{const n=state.year*12+state.month+k;const y=Math.floor(n/12);if(y>=F&&y<=L)goto({year:y,month:n%12});}
+ else{const n=state.year*12+state.month+k;const y=Math.floor(n/12);if(y>=F&&n<=L*12+lastMonth)goto({year:y,month:n%12});}
 }
 function fromHash(){
  const z=location.hash.match(/^#range\/(\d{4})-(\d{2})-(\d{2})\/(\d{2,3})$/);
  if(z&&+z[1]>=F&&+z[1]<=L&&+z[2]>=1&&+z[2]<=12&&+z[3]>=1&&+z[3]<=31)return {view:'m',range:{start:dayIndex(+z[1],+z[2]-1,+z[3]),span:+z[4]}};
  let m=location.hash.match(/^#month\/(\d{4})-(\d{2})$/), y=location.hash.match(/^#year\/(\d{4})$/);
- if(m&&+m[1]>=F&&+m[1]<=L&&+m[2]>=1&&+m[2]<=12)return {view:'m',year:+m[1],month:+m[2]-1};
+ if(m&&+m[1]>=F&&+m[1]<=L&&+m[2]>=1&&+m[2]<=(+m[1]===L?lastMonth+1:12))return {view:'m',year:+m[1],month:+m[2]-1};
  if(y&&+y[1]>=F&&+y[1]<=L)return {view:'y',year:+y[1]};
  return null;
 }
