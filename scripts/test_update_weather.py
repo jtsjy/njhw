@@ -1,4 +1,4 @@
-import json
+from operator import setitem
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -12,12 +12,22 @@ class Refresh(unittest.TestCase):
         self.tmp = TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        self.y = 2026
-        for year, length in ((2026,365),):
-            rows = [[12,12,12,12,0,0,0] for _ in range(length)]
-            rows[-1] = [10,10,10,10,1,24,1]
-            w.write(self.root/"daily.json", {str(year): rows})
-            w.write(self.root/"hourly"/f"{year}-12.json", {"31":[[10]*24,[1]*24,1]})
+
+    def seed(self, year=2026, length=365, provisional_last=True):
+        rows, months = [], {}
+        for i in range(length):
+            d = date(year, 1, 1) + i * w.DAY
+            source = int(provisional_last and i == length - 1)
+            temp = 10 if source else 12
+            rows.append([temp, temp, temp, temp, source, 24*source, source])
+            month = months.setdefault(f"{d:%Y-%m}", {})
+            month[f"{d.day:02}"] = [[temp]*24, [source]*24, source]
+        w.write(self.root/"daily.json", {str(year): rows})
+        for key, month in months.items():
+            w.write(self.root/"hourly"/(key+".json"), month)
+
+    def snapshot(self):
+        return {p: p.read_bytes() for p in self.root.rglob("*.json")}
 
     def fake(self, era=(), ifs=()):
         def get(src,start,end):
@@ -27,6 +37,7 @@ class Refresh(unittest.TestCase):
         return get
 
     def test_cross_year_and_promotion(self):
+        self.seed()
         first = w.refresh(self.root,date(2027,1,3),self.fake(
             era=["2026-12-31"],ifs=["2027-01-01","2027-01-02","2027-01-03"]))
         self.assertEqual(first, {"appended":2,"replaced":1,"through":"2027-01-02","waiting":0})
@@ -41,7 +52,7 @@ class Refresh(unittest.TestCase):
 
     def test_cross_month_with_leap_day(self):
         n=(date(2028,2,29)-date(2028,1,1)).days
-        w.write(self.root/"daily.json", {"2028":[[0,0,0,0,0,0,0] for _ in range(n)]})
+        self.seed(2028, n, provisional_last=False)
         f = self.fake(era=["2028-02-29"],ifs=["2028-03-01"])
         result=w.refresh(self.root,date(2028,3,2),f)
         self.assertEqual(result["appended"],2)
@@ -49,6 +60,7 @@ class Refresh(unittest.TestCase):
         self.assertIn("01",w.read(self.root/"hourly"/"2028-03.json"))
 
     def test_no_append_past_gap_and_no_downgrade(self):
+        self.seed()
         f=self.fake(era=["2027-01-02"],ifs=["2026-12-31"])
         got=w.refresh(self.root,date(2027,1,3),f)
         self.assertEqual(got["waiting"],2)
@@ -56,6 +68,7 @@ class Refresh(unittest.TestCase):
         self.assertEqual(w.read(self.root/"daily.json")["2026"][-1][4],1)
 
     def test_provider_failure_does_not_write(self):
+        self.seed()
         path=self.root/"daily.json"
         before=path.read_bytes()
         def broken(src,start,end):
@@ -65,6 +78,65 @@ class Refresh(unittest.TestCase):
         with self.assertRaises(TimeoutError):
             w.refresh(self.root,date(2027,1,2),broken)
         self.assertEqual(path.read_bytes(),before)
+
+    def test_invalid_archive_blocks_update_before_fetch_or_write(self):
+        def unexpected_fetch(*args):
+            self.fail("A damaged archive must stop before fetching new data")
+
+        cases = {
+            "missing day": lambda m: m.pop("01"),
+            "missing hour": lambda m: m["12"][0].pop(),
+            "wrong temperature": lambda m: setitem(m["09"][0], 12, 100),
+            "wrong rain total": lambda m: setitem(m["06"][1], 1, 3),
+            "wrong source": lambda m: setitem(m["08"], 2, 1),
+            "extra day": lambda m: m.update({"32": m["01"]}),
+        }
+        for name, corrupt in cases.items():
+            with self.subTest(case=name):
+                self.seed()
+                path = self.root/"hourly"/"2026-01.json"  # outside the refresh window
+                month = w.read(path)
+                corrupt(month)
+                w.write(path, month)
+                before = self.snapshot()
+                with self.assertRaises(ValueError):
+                    w.refresh(self.root, date(2027, 1, 2), unexpected_fetch)
+                self.assertEqual(self.snapshot(), before)
+
+    def test_invalid_new_day_does_not_partially_promote_old_data(self):
+        self.seed()
+        before = self.snapshot()
+        def get(src, start, end):
+            return {day: [[10]*24, [2]*(24 if day.year == 2026 else 23)]
+                    for day in w.dates(start, end)}
+        with self.assertRaises(ValueError):
+            w.refresh(self.root, date(2027, 1, 2), get)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_pending_era5_keeps_both_ifs_series(self):
+        self.seed()
+        before = self.snapshot()
+        d = date(2026, 12, 31)
+        times = [f"{d}T{i:02}:00" for i in range(24)] + ["2027-01-01T00:00"]
+        payload = {
+            "utc_offset_seconds": 28800,
+            "hourly_units": {"temperature_2m": "°C", "precipitation": "mm"},
+            "hourly": {"time": times, "temperature_2m": [2]*25,
+                       "precipitation": [0]*24 + [None]},
+        }
+
+        def get(src, start, end):
+            self.assertEqual(src, w.ERA5)
+            return dict(w.parse_hourly(payload, start, end))
+
+        self.assertEqual(w.refresh(self.root, d+w.DAY, get)["replaced"], 0)
+        self.assertEqual(self.snapshot(), before)
+        payload["hourly"]["precipitation"][-1] = 1.23
+        self.assertEqual(w.refresh(self.root, d+w.DAY, get)["replaced"], 1)
+        self.assertEqual(w.read(self.root/"daily.json")["2026"][-1],
+                         [20, 20, 20, 20, 0, 123, 0])
+        self.assertEqual(w.read(self.root/"hourly"/"2026-12.json")["31"],
+                         [[20]*24, [0]*23 + [123], 0])
 
     def test_midnight_alignment_and_partial_data(self):
         d=date(2028,2,29)

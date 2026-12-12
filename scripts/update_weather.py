@@ -113,23 +113,56 @@ def write(p, value):
     os.replace(out.name, p)
 
 
-def refresh(root, today, get=fetch, write_data=True):
-    daily_path = root / "daily.json"
-    raw = read(daily_path)
+def day_row(hours, d):
+    """Derive daily temperature and precipitation from one 24-hour record."""
+    if not isinstance(hours, list) or len(hours) != 3:
+        raise ValueError(f"Invalid hourly record: {d}")
+    temp, rain, source = hours
+    if not (type(source) is int and source in (ERA5, IFS)
+            and isinstance(temp, list) and isinstance(rain, list)
+            and len(temp) == len(rain) == 24
+            and all(type(t) is int and -700 <= t <= 650 for t in temp)
+            and all(type(r) is int and 0 <= r <= 50000 for r in rain)):
+        raise ValueError(f"Incomplete or invalid hourly record: {d}")
+    return [temp[0], max(temp), min(temp), temp[-1], source, sum(rain), source]
+
+
+def validate_archive(raw, months):
+    """Reject missing, orphaned or inconsistent records before publishing."""
+    if not isinstance(raw, dict) or not raw or any(not re.fullmatch(r"[0-9]{4}", y) for y in raw):
+        raise ValueError("Invalid daily archive years")
     years = sorted(int(y) for y in raw)
-    if not years or years != list(range(years[0], years[-1]+1)):
+    if years != list(range(years[0], years[-1]+1)):
         raise ValueError("Existing daily archive has a missing year")
-    existing = {}
+    existing, counts = {}, {}
     for y in years:
         jan = date(y, 1, 1)
         rows = raw[str(y)]
         full = (date(y+1, 1, 1)-jan).days
-        if not 0 < len(rows) <= full or (y != years[-1] and len(rows) != full):
+        if (not isinstance(rows, list) or not 0 < len(rows) <= full
+                or (y != years[-1] and len(rows) != full)):
             raise ValueError(f"Non-contiguous daily coverage: {y}")
         for i, row in enumerate(rows):
-            if len(row) != 7 or row[4] not in (ERA5, IFS):
-                raise ValueError(f"Unknown row format: {y}/{i+1}")
-            existing[jan+i*DAY] = row
+            d = jan + i * DAY
+            key, k = f"{d:%Y-%m}", f"{d.day:02}"
+            month = months.get(key)
+            if not isinstance(month, dict) or k not in month:
+                raise ValueError(f"Missing hourly day: {d}")
+            if (not isinstance(row, list) or not all(type(x) is int for x in row)
+                    or row != day_row(month[k], d)):
+                raise ValueError(f"Daily/hourly archive disagrees on {d}")
+            existing[d] = row
+            counts[key] = counts.get(key, 0) + 1
+    if set(counts) != set(months) or any(len(months[m]) != n for m, n in counts.items()):
+        raise ValueError("Hourly archive contains extra months or days")
+    return existing
+
+
+def refresh(root, today, get=fetch, write_data=True):
+    daily_path = root / "daily.json"
+    raw = read(daily_path)
+    months = {p.stem: read(p) for p in (root / "hourly").glob("*.json")}
+    existing = validate_archive(raw, months)
     last = max(existing)
     end = min(today-DAY, last+31*DAY)   # bounded catch-up after a long outage
     if last > today-DAY:
@@ -147,7 +180,7 @@ def refresh(root, today, get=fetch, write_data=True):
         missing = [d for d in group if d not in existing and d not in official]
         if missing:
             fallback.update(get(IFS,missing[0],missing[-1]))
-    months = {}
+    changed_months = set()
     appended = replaced = 0
     through = last
     for d in candidates:
@@ -161,20 +194,13 @@ def refresh(root, today, get=fetch, write_data=True):
             continue
         if d not in existing and d != through+DAY:
             raise ValueError("Attempt to append a non-contiguous date")
-        temp, rain = pair
-        if not (len(temp) == len(rain) == 24 and all(type(t) is int for t in temp) and all(type(r) is int and r >= 0 for r in rain)):
-            raise ValueError("Incomplete or invalid day")
+        hours = [*pair, src]
+        new_row = day_row(hours, d)
         y, key, k = str(d.year), f"{d:%Y-%m}", f"{d.day:02}"
-        if key not in months:
-            f = root / "hourly" / (key+".json")
-            months[key] = read(f) if f.exists() else {}
-        month = months[key]
+        month = months.setdefault(key, {})
         idx = (d-date(d.year, 1, 1)).days
-        new_row = [temp[0],max(temp),min(temp),temp[-1],src,sum(rain),src]
         rows = raw.setdefault(y,[])
         if d in existing:
-            if k not in month or rows[idx] != existing[d]:
-                raise ValueError(f"Daily/hourly archive disagrees on {d}")
             rows[idx] = new_row
             replaced += 1
         else:
@@ -183,11 +209,14 @@ def refresh(root, today, get=fetch, write_data=True):
             rows.append(new_row)
             through = d
             appended += 1
-        month[k] = [temp, rain, src]
-    if write_data and (appended or replaced):
-        for key, month in months.items():
-            write(root/"hourly"/(key+".json"), month)
-        write(daily_path, raw)
+        month[k] = hours
+        changed_months.add(key)
+    if changed_months:
+        validate_archive(raw, months)
+        if write_data:
+            for key in sorted(changed_months):
+                write(root/"hourly"/(key+".json"), months[key])
+            write(daily_path, raw)
     return {"appended": appended, "replaced": replaced, "through": through.isoformat(),
             "waiting": max(0, (today-DAY-through).days)}
 
