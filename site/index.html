@@ -4,11 +4,11 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>南京历史天气</title>
 <style>
-:root{color-scheme:dark;--bg:#0e131c;--panel:#141c29;--chart:#101722;--edge:#2a374b;--text:#eaf0fa;--sub:#aebbd0;--muted:#95a7c2;--up:#ff8282;--down:#64dcb2;--low:#74cbff;--rain:#568cf0;--accent:#81aaff}
+:root{color-scheme:dark;--bg:#0e131c;--panel:#141c29;--chart:#101722;--edge:#2a374b;--text:#eaf0fa;--sub:#aebbd0;--muted:#95a7c2;--up:#ff8282;--down:#64dcb2;--low:#74cbff;--rain:#568cf0;--snow:#c4eaff;--accent:#81aaff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,"Microsoft YaHei",sans-serif}main{max-width:1230px;margin:auto;padding:30px 34px 26px}button,select{font:inherit;color:var(--text);background:#192435;border:1px solid var(--edge);border-radius:7px;min-height:38px}button{cursor:pointer;padding:0 13px}select{padding:0 8px}button:hover,select:hover{border-color:var(--accent)}button:disabled{opacity:.35;cursor:default}button:focus-visible,select:focus-visible,canvas:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 header{display:flex;justify-content:space-between;align-items:end;gap:20px;margin-bottom:22px}.eyebrow,.mono,.read b,.date-block{font-variant-numeric:tabular-nums}.eyebrow{color:var(--accent);font-weight:650;font-size:12px;letter-spacing:.14em;margin:0 0 4px}h1{font-size:clamp(26px,4vw,39px);line-height:1.18;margin:0;font-weight:690;letter-spacing:.025em}.range{color:var(--sub);font-size:12px;text-align:right;white-space:nowrap}
 .tabs{display:flex;gap:5px;margin:0 0 12px}.tabs button{min-width:108px;color:var(--sub)}.tabs [aria-selected=true]{background:#253958;color:#f0f5ff;border-color:#5679af;font-weight:640}
-.panel{background:var(--panel);border:1px solid var(--edge);border-radius:12px;overflow:hidden}.bar{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:14px 17px;border-bottom:1px solid var(--edge);flex-wrap:wrap}.period{display:flex;align-items:baseline;gap:10px}.period h2{font-weight:650;margin:0;font-size:20px;letter-spacing:.02em}.period span{color:var(--muted);font-size:12px}.ctrls{display:flex;gap:6px;align-items:center}.ctrls button{min-width:38px;font-size:20px;padding:0 7px;line-height:1}.legend{color:var(--sub);padding:11px 17px 9px;display:flex;gap:18px;flex-wrap:wrap;font-size:12px}.legend span{white-space:nowrap}.swatch{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:2px;vertical-align:-1px}.up{background:var(--up)}.down{background:var(--down)}.low{background:var(--low)}.rainTint{background:var(--rain)}.rawPair{background:linear-gradient(90deg,#6d4a53 50%,#3d627a 50%)}.dashed{height:0;width:13px;border-top:2px dashed var(--sub);vertical-align:3px}
+.panel{background:var(--panel);border:1px solid var(--edge);border-radius:12px;overflow:hidden}.bar{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:14px 17px;border-bottom:1px solid var(--edge);flex-wrap:wrap}.period{display:flex;align-items:baseline;gap:10px}.period h2{font-weight:650;margin:0;font-size:20px;letter-spacing:.02em}.period span{color:var(--muted);font-size:12px}.ctrls{display:flex;gap:6px;align-items:center}.ctrls button{min-width:38px;font-size:20px;padding:0 7px;line-height:1}.legend{color:var(--sub);padding:11px 17px 9px;display:flex;gap:18px;flex-wrap:wrap;font-size:12px}.legend span{white-space:nowrap}.swatch{display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:2px;vertical-align:-1px}.up{background:var(--up)}.down{background:var(--down)}.low{background:var(--low)}.rainTint{background:var(--rain)}.snowTint{background:var(--snow)}.snow-note{color:var(--snow);white-space:nowrap}.rawPair{background:linear-gradient(90deg,#6d4a53 50%,#3d627a 50%)}.dashed{height:0;width:13px;border-top:2px dashed var(--sub);vertical-align:3px}
 .read{min-height:45px;display:flex;align-items:center;gap:7px 16px;flex-wrap:wrap;padding:8px 17px;background:#101824;border-top:1px solid #222e40;color:var(--sub);font-size:12px}.read b{color:var(--text);font-size:14px;font-weight:650}.read .date-block{color:var(--accent);font-weight:650}.source-tag{border:1px solid #425472;border-radius:4px;padding:0 5px}.read .hot b{color:var(--up)}.read .cold b{color:var(--low)}
 canvas{display:block;width:100%;height:clamp(340px,56vh,580px);background:var(--chart);touch-action:pan-y;cursor:crosshair}.foot{color:var(--sub);font-size:12px;padding:10px 17px;display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--edge)}details{padding:12px 1px;color:var(--sub);font-size:12px}summary{cursor:pointer;width:fit-content;color:#bcd1f5}details p{margin:6px 0;max-width:85ch}a{color:#9dbdff}[hidden]{display:none!important}
 @media(max-width:630px){main{padding:17px 11px}header{margin-bottom:16px;gap:6px;display:block}.range{text-align:left;margin-top:7px}.bar{padding:11px}.legend,.read,.foot{padding-left:11px;padding-right:11px}.legend{gap:5px 13px}.foot{flex-direction:column;gap:3px}.period h2{font-size:18px}canvas{height:clamp(325px,51vh,490px)}.read{min-height:61px;gap:4px 11px}}
@@ -28,24 +28,41 @@ canvas{display:block;width:100%;height:clamp(340px,56vh,580px);background:var(--
 <div id="weatherStatus" class="weather-status" role="status">正在加载历史天气数据…</div>
 <div id="plotWrap" class="plot-wrap" hidden>
 <canvas id="plot" tabindex="0" aria-label="历史天气图，可拖动时间轴、滚轮缩放、选择日期"></canvas>
-<div id="popup" class="chart-popup" hidden><div class="head"><span id="popupDate"></span><small id="popupSource"></small></div><p class="notice" id="popupNotice"></p><canvas id="popupPlot" aria-label="当天逐小时气温和降水" hidden></canvas></div>
+<div id="popup" class="chart-popup" hidden><div class="head"><span id="popupDate"></span><small id="popupSource"></small></div><p class="notice" id="popupNotice"></p><canvas id="popupPlot" aria-label="当天逐小时气温、降水与降雪" hidden></canvas></div>
 </div>
 <div class="foot"><span id="footerLeft"></span><span id="footerRight">气温单位：°C</span></div>
 </section>
 <details><summary>怎么看 K 线 · 数据来源</summary>
 <p><b>每根 K 线对应一天。</b> 细线上下端是日最高、日最低；粗框两端是北京时间 00:00 和 23:00。红色是 23:00 比 00:00 暖，绿色是更冷，不是与前一天对比。</p>
-<p><b>蓝柱从 0 毫米线向下伸，表示当天总降水量。</b> 按北京时间把同一自然日的 24 个小时累加，单位毫米（mm）。含雨和雪的水当量；格点估计不是雨量计实测。蓝柱用自己的刻度，不和气温共用纵轴。0 毫米不画柱，未覆盖的日子留空。</p>
+<p><b>蓝柱从 0 毫米线向下伸，表示当天总降水量。</b> 按北京时间把同一自然日的 24 个小时累加，单位毫米（mm）。有降雪的日期在柱上方标雪花，淡蓝色是总降水中雪的部分（雪融成水后的毫米数，不是积雪深度）。悬停可看逐小时分布。若有雪但总降水因取整显示为 0，则只标微量降雪。数据为格点估计，不是南京站实测。蓝柱用自己的刻度，不和气温共用纵轴。0 毫米不画柱，未覆盖的日子留空。</p>
 <p><b>年度亮线：31 天局部拟合（LOESS）。</b> 每天取前后各最多 15 天的 ERA5 温度，距离越近权重越高。年初和年末只用当年已有的点；近期 IFS 和未覆盖的日期不拟合。暗线保留原始逐日波动，亮线用来看季节趋势，不是预测。</p>
 <p>温度来自 <a href="https://open-meteo.com/en/docs/historical-weather-api">Open-Meteo</a> 提供的 <a href="https://doi.org/10.24381/cds.adbb2d47">ERA5 格点再分析</a>，不是南京站实测。日高、日低取 24 个整点中的最大、最小值。近期 ERA5 尚未覆盖的完整日期先用 ECMWF IFS 历史格点资料补齐，以阴影或虚线区分。等 ERA5 的气温与降水都齐了，再按整天换成 ERA5；没有完整资料的日期留空。</p></details>
 </main>
 <script>
 'use strict';
-const U='#ff8282', D='#64dcb2', B='#74cbff', R='#568cf0', C='#c7d4e8', DAY=864e5;
+const U='#ff8282', D='#64dcb2', B='#74cbff', R='#568cf0', SNOW='#c4eaff', C='#c7d4e8', DAY=864e5;
 const get=id=>document.getElementById(id);
 const asset=new URL('./njhw-data/',location.href);
 async function fetchJSON(file){const r=await fetch(new URL(file,asset),{cache:"no-cache"});if(!r.ok)throw Error('HTTP '+r.status);return r.json();}
 fetchJSON('daily.json').then(boot).catch(()=>{get('weatherStatus').textContent='没有加载到历史天气数据。请从 GitHub Pages 打开并刷新。'; get('weatherStatus').hidden=false;});
 function boot(raw){
+let snowfall=null;
+const dateKey=p=>p.y+'-'+String(p.m+1).padStart(2,'0')+'-'+String(p.d).padStart(2,'0');
+function snowRecord(p){
+ const row=snowfall?.days[dateKey(p)];
+ return row?.[2]===p.rainSrc ? row : null;
+}
+const snowHours=p=>snowRecord(p)?.[1];
+const snowAmount=p=>(snowRecord(p)?.[0]??0)/100;
+const snowRounding=p=>snowRecord(p)?snowfall?.rounding?.[dateKey(p)]:null;
+function snowLabel(p){
+ const snow=snowAmount(p);
+ return snow>0?'（含降雪 '+rainFmt(snow)+' mm）':snowRounding(p)?.length?'（有微量降雪）':'';
+}
+function snowKnown(p){
+ const key=dateKey(p);
+ return snowfall&&key>=snowfall.from&&key<=snowfall.through&&!snowfall.missing.has(key)&&(!snowfall.days[key]||!!snowRecord(p));
+}
 const years=Object.keys(raw).map(Number).filter(y=>Number.isInteger(y)&&Array.isArray(raw[y])&&raw[y].length).sort((a,b)=>a-b);
 if(!years.length)throw Error('No daily data');
 const F=years[0],L=years.at(-1);
@@ -164,20 +181,44 @@ function zones(g){
   ctx.fillRect(g.x(i)-g.dx/2,g.top,g.dx+.05,g.xAxis-g.top);
  }}
 }
+function snowflake(g,x,y,r){
+ g.beginPath();g.strokeStyle=SNOW;g.lineWidth=r<3?.75:1;g.lineCap='round';
+ for(let j=0;j<6;j++){
+  const a=j*Math.PI/3, ux=Math.cos(a),uy=Math.sin(a);
+  const px=x+ux*r,py=y+uy*r;
+  g.moveTo(x,y);g.lineTo(px,py);
+  if(r>=3){
+   for(const b of [-.63,.63]){
+    g.moveTo(px-ux*r*.22,py-uy*r*.22);
+    g.lineTo(px-ux*r*.62*Math.cos(b)+uy*r*.62*Math.sin(b),py-uy*r*.62*Math.cos(b)-ux*r*.62*Math.sin(b));
+   }
+  }
+ }
+ g.stroke();
+}
 function rainfall(g){
  const step=g.rStep;
  ctx.font='11px system-ui,sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
- ctx.fillStyle='#aab9cf';ctx.fillText('日降水量 · mm',g.left,g.rTop-9);
  for(let v=0;v<=g.rMax+1e-7;v+=step){
   const y=g.rY(v);ctx.strokeStyle=v===0?'#53647c':'#273347';ctx.lineWidth=1;line(g.left,y,g.left+g.w,y);
   ctx.fillStyle='#aab9cf';ctx.fillText(rainFmt(v),g.left+g.w+7,y);
  }
  const w=Math.max(3,Math.min(20,g.dx*.64));
  series.forEach((p,i)=>{
-  if(p.rain==null||p.rain===0)return;
-  const x=g.x(i),h=Math.min(g.rBottom-g.rTop,Math.max(1,g.rY(p.rain)-g.rTop));
-  ctx.fillStyle=R;ctx.globalAlpha=i===hover?1:.8;
-  ctx.fillRect(x-w/2,g.rTop,w,h);
+  if(p.rain==null)return;
+  const x=g.x(i),snow=snowAmount(p);
+  if(p.rain>0){
+   const h=Math.min(g.rBottom-g.rTop,Math.max(1,g.rY(p.rain)-g.rTop));
+   // The bars point down: stack snowfall at the far end of total precipitation.
+   const sh=h*Math.min(1,snow/p.rain);
+   ctx.fillStyle=R;ctx.globalAlpha=i===hover?1:.8;
+   ctx.fillRect(x-w/2,g.rTop,w,h-sh);
+   if(sh>0){ctx.fillStyle=SNOW;ctx.globalAlpha=1;ctx.fillRect(x-w/2,g.rTop+h-sh,w,sh);}
+  }
+  if(snow>0||snowRounding(p)?.length){
+   ctx.globalAlpha=1;
+   ctx.save();snowflake(ctx,x,g.rTop-8,clamp(g.dx*.42,1.1,4.7));ctx.restore();
+  }
  });
  ctx.globalAlpha=1;
 }
@@ -268,11 +309,11 @@ function read(){
  if(idx<0||!r){get('readout').textContent='本期没有数据';return;}
  const title=piece(r.y+'-'+pad(r.m+1)+'-'+pad(r.d),'date-block');
  if(!r.v){get('readout').innerHTML=title+'<span>无数据'+(state.view==='y'&&r.m===1&&r.d===29&&!((new Date(Date.UTC(state.year,1,29))).getUTCMonth()===1)?'（该年没有 2 月 29 日）':'')+'</span>';return;}
- const [o,h,l,c]=r.v;
+ const [o,h,l,c]=r.v,snowText=snowLabel(r);
  get('readout').innerHTML=title+piece(r.src?'近期 IFS':'ERA5','source-tag')+
   (state.view==='m'?piece('00:00 <b>'+fmt(o)+'</b>'):'')+
    piece('最高 <b>'+fmt(h)+'</b>','hot')+piece('最低 <b>'+fmt(l)+'</b>','cold')+
-  (state.view==='m'?piece('23:00 <b>'+fmt(c)+'</b>'):'')+(state.view==='m'?piece('降水 <b>'+(r.rain==null?'无数据':rainFmt(r.rain)+' mm')+'</b>'):'')+piece('日温差 <b>'+fmt(h-l)+'</b>')+(state.view==='y'&&r.fit?piece('拟合高 / 低 <b>'+fmt(r.fit[1])+' / '+fmt(r.fit[2])+'</b>'):'');
+  (state.view==='m'?piece('23:00 <b>'+fmt(c)+'</b>'):'')+(state.view==='m'?piece('降水 <b>'+(r.rain==null?'无数据':rainFmt(r.rain)+' mm')+'</b>'+(snowText?' <span class="snow-note">'+snowText+'</span>':'')):'')+piece('日温差 <b>'+fmt(h-l)+'</b>')+(state.view==='y'&&r.fit?piece('拟合高 / 低 <b>'+fmt(r.fit[1])+' / '+fmt(r.fit[2])+'</b>'):'');
 }
 function periodText(){
  let {year,month,view}=state;const annual=view==='y';
@@ -292,9 +333,9 @@ function periodText(){
  get('legend').innerHTML=annual?
  '<span><i class="swatch up"></i>日最高 · 拟合</span><span><i class="swatch low"></i>日最低 · 拟合</span><span><i class="swatch rawPair"></i>暗线：逐日原值</span>'+
  (hasIFS?'<span><i class="swatch dashed"></i>近期 IFS</span>':''):
- '<span><i class="swatch up"></i>日内升温</span><span><i class="swatch down"></i>日内降温</span><span>细线：日最高 / 日最低</span><span>粗框：00:00 / 23:00</span><span><i class="swatch rainTint"></i>日降水量</span>';
+ '<span><i class="swatch up"></i>日内升温</span><span><i class="swatch down"></i>日内降温</span><span>细线：日最高 / 日最低</span><span>粗框：00:00 / 23:00</span><span><i class="swatch rainTint"></i>日降水量 · mm</span><span><i class="swatch snowTint"></i>其中降雪 · 水当量</span>';
  get('footerLeft').textContent=annual?'亮线：31 天局部拟合（LOESS） · 跨年使用固定温标。':'拖动跨月 · 滚轮缩放横轴 · 最窄约一个月';
- get('footerRight').textContent=annual?'悬停或点击查看当天 · °C':'悬停查看逐小时气温和降水';
+ get('footerRight').textContent=annual?'悬停或点击查看当天 · °C':'悬停或点击查看逐小时气温和降水';
 }
 function resize(){
  const r=plot.getBoundingClientRect();W=r.width;H=r.height;dpr=Math.min(window.devicePixelRatio||1,3);
@@ -339,7 +380,7 @@ prev.onclick=()=>step(-1);next.onclick=()=>step(1);
 function index(e){if(!geom)return null;const x=e.clientX-plot.getBoundingClientRect().left;
  return x<geom.left||x>=geom.left+geom.w?null:Math.floor((x-geom.left)/geom.dx);}
 function hidePopup(){popupSeq++;get('popup').hidden=true;}
-function paintHours(arr){
+function paintHours(arr,snow,rounded){
  const [temps,rain]=arr,c=get('popupPlot'),r=c.getBoundingClientRect(),d=Math.min(3,devicePixelRatio||1);
  c.width=Math.round(r.width*d);c.height=Math.round(r.height*d);const g=c.getContext('2d');g.scale(d,d);
  const w=r.width,L=37,R=32,W=w-L-R,x=i=>L+W*(i+.5)/24;
@@ -352,9 +393,17 @@ function paintHours(arr){
  function h(y,color='#32445d'){g.beginPath();g.strokeStyle=color;g.lineWidth=1;g.moveTo(L,y);g.lineTo(w-R,y);g.stroke();}
  g.fillStyle='#c1d0e6';g.fillText('气温 °C',L,6);h(19);h(71);g.fillText(String(max),4,19);g.fillText(String(min),4,71);
  g.beginPath();g.strokeStyle='#ff9b86';g.lineWidth=1.65;ts.forEach((v,i)=>i?g.lineTo(x(i),ty(v)):g.moveTo(x(i),ty(v)));g.stroke();
- g.fillStyle='#c1d0e6';g.fillText('小时降水 mm',L,81);h(rTop);h(rBottom,'#29384c');
+ g.fillStyle='#c1d0e6';g.fillText('小时降水 mm',L,81);
+ if(snow?.some(v=>v>0)||rounded?.length){g.fillStyle=SNOW;g.fillText('■ 其中降雪',L+78,81);}
+ h(rTop);h(rBottom,'#29384c');
  g.fillText('0',w-R+5,rTop);g.fillText(maxR>0?String(rainCap):'—',w-R+5,rBottom);
- g.fillStyle='#629af5';ps.forEach((v,i)=>{if(v>0)g.fillRect(x(i)-W/65,rTop,W/32,(rBottom-rTop)*v/rainCap);});
+ ps.forEach((v,i)=>{
+  if(v<=0)return;
+  const ph=(rBottom-rTop)*v/rainCap, sh=ph*Math.min(1,(snow?.[i]??0)/(100*v));
+  g.fillStyle='#629af5';g.fillRect(x(i)-W/65,rTop,W/32,ph-sh);
+  if(sh>0){g.fillStyle=SNOW;g.fillRect(x(i)-W/65,rTop+ph-sh,W/32,sh);}
+ });
+ g.fillStyle=SNOW;for(const [i] of rounded??[]){if(ps[i]===0)g.fillRect(x(i)-1,rTop+2,2,2);}
  g.fillStyle='#b8c5da';g.textAlign='center';for(const i of [0,6,12,18,23])g.fillText(pad(i)+':00',x(i),143);
 }
 function openPopup(i){
@@ -371,7 +420,10 @@ function openPopup(i){
  hourlyCache.get(key).then(month=>{
   if(seq!==popupSeq)return;
   const arr=month[pad(p.d)];if(!arr){notice.textContent='这一天没有逐小时数据。';return;}
-  notice.hidden=true;cv.hidden=false;paintHours(arr);
+  const snowText=snowLabel(p);
+  notice.hidden=!snowText&&!!snowKnown(p);
+  notice.textContent=snowText?'降水 '+rainFmt(p.rain)+' mm'+snowText:'这一天没有可用的降雪细分数据。';
+  cv.hidden=false;paintHours(arr,snowHours(p),snowRounding(p));
  }).catch(()=>{if(seq===popupSeq){notice.textContent='小时数据暂时加载失败。移开再悬停可重试。';}});
 }
 function select(i){if(hover===i&&!get('popup').hidden)return;hover=i;read();draw();openPopup(i);}
@@ -436,6 +488,11 @@ plot.addEventListener('keydown',e=>{
  select(e.key==='Home'?0:e.key==='End'?series.length-1:Math.min(series.length-1,Math.max(0,base+(e.key==='ArrowLeft'?-1:1))));
 });
 new ResizeObserver(resize).observe(plot);goto(fromHash()||{},false);resize();
+fetchJSON('snowfall.json').then(snow=>{
+ if(!snow?.days||!Array.isArray(snow.missing))return;
+ snowfall={...snow,missing:new Set(snow.missing)};read();draw();
+ if(!get('popup').hidden&&hover!==null)openPopup(hover);
+}).catch(()=>{/* Keep existing temperature and precipitation usable if snowfall fails to load. */});
 }
 </script>
 </body></html>

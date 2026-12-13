@@ -150,6 +150,90 @@ class Refresh(unittest.TestCase):
         obj["hourly"]["precipitation"][-1]=None
         self.assertFalse(dict(w.parse_hourly(obj,d,d)))
 
+    def test_snow_water_equivalent_units_and_last_hour(self):
+        d = date(2028, 2, 29)
+        h = {"time": [f"{d}T{i:02}:00" for i in range(24)] + [f"{d+w.DAY}T00:00"],
+             "precipitation": [0.9, 0.3]+[0]*22+[1.7],
+             "snowfall_water_equivalent": [0.8, 0.1]+[0]*22+[1.2]}
+        payload = {"hourly":h, "utc_offset_seconds":28800,
+                   "hourly_units":{"precipitation":"mm","snowfall_water_equivalent":"mm"}}
+        pr, snow = dict(w.parse_snowfall(payload, d, d))[d]
+        self.assertEqual(pr, [30]+[0]*22+[170])
+        self.assertEqual(snow, [10]+[0]*22+[120])
+        h["snowfall_water_equivalent"][-1] = None
+        self.assertFalse(dict(w.parse_snowfall(payload,d,d)))
+        payload["hourly_units"]["snowfall_water_equivalent"] = "cm"
+        with self.assertRaises(ValueError):
+            dict(w.parse_snowfall(payload,d,d))
+
+    def test_snow_sparse_zeros_rounding_and_inconsistent_data(self):
+        self.seed(length=5, provisional_last=False)
+        def snow(src, start, end):
+            self.assertEqual(src, w.ERA5)
+            pr = [0]*24
+            return {start: [pr, [0]*24], start+w.DAY: [pr, [10]+[0]*23],
+                    start+2*w.DAY: [pr, [0]*23+[11]],  # >0.1 mm larger than total
+                    start+3*w.DAY: [[1]*24, [0]*24]}  # totals differ; no final day
+        when = date(2026,1,6)
+        before = self.snapshot()
+        w.refresh(self.root, when, self.fake(), write_data=False, get_snow=snow)
+        self.assertEqual(self.snapshot(), before)
+        w.refresh(self.root, when, self.fake(), get_snow=snow)
+        sf = w.read(self.root/"snowfall.json")
+        self.assertEqual(sf["days"], {"2026-01-02":[0,[0]*24,w.ERA5]})
+        self.assertEqual(sf["rounding"], {"2026-01-02":[[0,10]]})
+        self.assertEqual(sf["missing"], ["2026-01-03","2026-01-04","2026-01-05"])
+        def retry(src,start,end):
+            self.assertEqual(start,date(2026,1,3))
+            self.assertEqual(end,date(2026,1,5))
+            return {day:[[0]*24,[0]*24] for day in w.dates(start,end)}
+        w.refresh(self.root, when, self.fake(), get_snow=retry)
+        sf = w.read(self.root/"snowfall.json")
+        self.assertEqual(sf["missing"], [])
+        self.assertEqual(sf["rounding"], {"2026-01-02":[[0,10]]})
+        before = self.snapshot()
+        w.refresh(self.root, when, self.fake(), get_snow=lambda *args:self.fail("unexpected fetch"))
+        self.assertEqual(self.snapshot(),before)
+
+    def test_snow_promotion_new_year_and_outage(self):
+        self.seed()
+        sf_path = self.root/"snowfall.json"
+        w.write(sf_path, {"from":"2026-01-01","through":"2026-12-31","unit":"0.01 mm",
+                          "days":{"2026-12-31":[24,[1]*24,w.IFS]},
+                          "rounding":{"2026-12-31":[[23,11]]},"missing":[]})
+        def snow(src,start,end):
+            if src == w.ERA5:
+                raise TimeoutError("temporary SWE outage")
+            self.assertEqual(start, date(2027,1,1))
+            return {start:[[2]*24,[1]+[0]*22+[2]]}
+        get = self.fake(era=["2026-12-31"], ifs=["2027-01-01"])
+        result = w.refresh(self.root,date(2027,1,2),get,get_snow=snow)
+        self.assertEqual(result["replaced"], 1)
+        self.assertEqual(result["appended"], 1)
+        sf = w.read(sf_path)
+        self.assertEqual(sf["missing"],["2026-12-31"])
+        self.assertEqual(sf["through"],"2027-01-01")
+        self.assertEqual(sf["rounding"], {})
+        self.assertEqual(sf["days"], {"2027-01-01":[3,[1]+[0]*22+[2],w.IFS]})
+        def recovered(src,start,end):
+            self.assertEqual(src,w.ERA5)
+            return {day:[[2]*24,[2]*24] for day in w.dates(start,end)}
+        w.refresh(self.root,date(2027,1,2),self.fake(era=["2027-01-01"]),get_snow=recovered)
+        sf = w.read(sf_path)
+        self.assertEqual(sf["missing"],[])
+        self.assertEqual(sf["days"], {k:[48,[2]*24,0] for k in ["2026-12-31","2027-01-01"]})
+
+    def test_invalid_snow_blocks_writes(self):
+        self.seed(length=1)
+        for row in ([24,[1]*24,0], [23,[1]*23,1], [0,[1]*24,1], [48,[2]*24,1]):
+            with self.subTest(row=row):
+                w.write(self.root/"snowfall.json", {"unit":"0.01 mm","from":"2026-01-01",
+                        "through":"2026-01-01","missing":[],"days":{"2026-01-01":row},"rounding":{}})
+                before = self.snapshot()
+                with self.assertRaises(ValueError):
+                    w.refresh(self.root,date(2026,1,2),self.fake(era=["2026-01-01"]))
+                self.assertEqual(self.snapshot(),before)
+
 
 if __name__=="__main__":
     unittest.main()
