@@ -182,16 +182,16 @@ function zones(g){
  }}
 }
 function snowflake(g,x,y,r){
- g.beginPath();g.strokeStyle=SNOW;g.lineWidth=r<3?.75:1;g.lineCap='round';
+ g.beginPath();g.strokeStyle=SNOW;g.lineWidth=r<3?.7:r<5?.9:1.1;g.lineCap='round';g.lineJoin='round';
+ const arm=(u,v,a,b)=>[x+r*(u*a-v*b),y+r*(v*a+u*b)];
  for(let j=0;j<6;j++){
-  const a=j*Math.PI/3, ux=Math.cos(a),uy=Math.sin(a);
-  const px=x+ux*r,py=y+uy*r;
-  g.moveTo(x,y);g.lineTo(px,py);
-  if(r>=3){
-   for(const b of [-.63,.63]){
-    g.moveTo(px-ux*r*.22,py-uy*r*.22);
-    g.lineTo(px-ux*r*.62*Math.cos(b)+uy*r*.62*Math.sin(b),py-uy*r*.62*Math.cos(b)-ux*r*.62*Math.sin(b));
-   }
+  const a=-Math.PI/2+j*Math.PI/3,u=Math.cos(a),v=Math.sin(a);
+  g.moveTo(x,y);
+  g.lineTo(...arm(u,v,1,0));
+  if(r>=3.5){
+   g.moveTo(...arm(u,v,.79,-.28));
+   g.lineTo(...arm(u,v,.51,0));
+   g.lineTo(...arm(u,v,.79,.28));
   }
  }
  g.stroke();
@@ -217,7 +217,7 @@ function rainfall(g){
   }
   if(snow>0||snowRounding(p)?.length){
    ctx.globalAlpha=1;
-   ctx.save();snowflake(ctx,x,g.rTop-8,clamp(g.dx*.42,1.1,4.7));ctx.restore();
+   ctx.save();snowflake(ctx,x,g.rTop-9,clamp(g.dx*.45,1.05,6.4));ctx.restore();
   }
  });
  ctx.globalAlpha=1;
